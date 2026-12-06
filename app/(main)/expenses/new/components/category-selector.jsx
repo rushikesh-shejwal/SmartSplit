@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -9,8 +9,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export function CategorySelector({ categories, onChange }) {
-  const [selectedCategory, setSelectedCategory] = useState("");
+export function CategorySelector({ categories, value, onChange }) {
+  const [selectedCategory, setSelectedCategory] = useState(value || "");
+
+  useEffect(() => {
+    if (value && value !== selectedCategory) {
+      setSelectedCategory(value);
+    }
+  }, [value, selectedCategory]);
 
   // Handle when a category is selected
   const handleCategoryChange = (categoryId) => {

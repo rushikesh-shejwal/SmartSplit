@@ -1,6 +1,43 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import { awardSmartCoins } from "./rewards";
+
+async function findDuplicateReceipt(ctx, { fingerprint, imageHash }) {
+  if (fingerprint) {
+    const byFingerprint = await ctx.db
+      .query("receiptScans")
+      .withIndex("by_fingerprint", (q) => q.eq("fingerprint", fingerprint))
+      .first();
+    if (byFingerprint) return byFingerprint;
+  }
+
+  if (imageHash) {
+    const byImageHash = await ctx.db
+      .query("receiptScans")
+      .withIndex("by_image_hash", (q) => q.eq("imageHash", imageHash))
+      .first();
+    if (byImageHash) return byImageHash;
+  }
+
+  return null;
+}
+
+export const checkDuplicateReceipt = query({
+  args: {
+    fingerprint: v.optional(v.string()),
+    imageHash: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Not authenticated");
+    }
+
+    const match = await findDuplicateReceipt(ctx, args);
+    return { isDuplicate: Boolean(match) };
+  },
+});
 
 // Create a new expense
 export const createExpense = mutation({
@@ -19,6 +56,10 @@ export const createExpense = mutation({
       })
     ),
     groupId: v.optional(v.id("groups")),
+    receiptFingerprint: v.optional(v.string()),
+    receiptImageHash: v.optional(v.string()),
+    receiptMerchant: v.optional(v.string()),
+    receiptDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     // Use centralized getCurrentUser function
@@ -62,7 +103,53 @@ export const createExpense = mutation({
       createdBy: user._id,
     });
 
-    return expenseId;
+    const hasScannedReceipt = Boolean(
+      args.receiptFingerprint || args.receiptImageHash
+    );
+    let coinsAwarded = 0;
+    let duplicateReceipt = false;
+
+    if (hasScannedReceipt) {
+      const existingScan = await findDuplicateReceipt(ctx, {
+        fingerprint: args.receiptFingerprint,
+        imageHash: args.receiptImageHash,
+      });
+
+      if (existingScan) {
+        duplicateReceipt = true;
+      } else if (args.amount >= 50) {
+        await ctx.db.insert("receiptScans", {
+          userId: user._id,
+          fingerprint: args.receiptFingerprint || args.receiptImageHash,
+          imageHash: args.receiptImageHash,
+          merchant: args.receiptMerchant,
+          amount: args.amount,
+          receiptDate: args.receiptDate,
+          expenseId,
+          createdAt: Date.now(),
+        });
+
+        const reward = await awardSmartCoins(ctx, {
+          userId: user._id,
+          amount: 25,
+          reason: `Scanned receipt: ${args.receiptMerchant || args.description}`,
+          referenceId: String(expenseId),
+        });
+        coinsAwarded = reward.awarded;
+      }
+    } else if (args.amount >= 50) {
+      // Award SmartCoins for manual expenses (minimum ₹50, capped at 50 coins/day)
+      const reward = await awardSmartCoins(ctx, {
+        userId: user._id,
+        amount: 10,
+        reason: `Expense: ${args.description}`,
+        referenceId: String(expenseId),
+        dailyExpenseCap: 50,
+      });
+      coinsAwarded = reward.awarded;
+    }
+
+    return { expenseId, coinsAwarded, duplicateReceipt };
   },
 });
 

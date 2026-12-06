@@ -2,14 +2,33 @@
 
 import React from "react";
 import { Button } from "./ui/button";
-import { LayoutDashboard } from "lucide-react";
+import { Coins, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { useStoreUser } from "@/hooks/use-store-user";
 import { BarLoader } from "react-spinners";
-import { Authenticated, Unauthenticated } from "convex/react";
+import { Authenticated, Unauthenticated, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+
+function HeaderCoinBadge() {
+  const rewardsData = useQuery(api.rewards.getRewardsDashboard);
+  const coinBalance = rewardsData?.coinBalance ?? 0;
+
+  return (
+    <Link href="/rewards">
+      <Button
+        variant="outline"
+        className="inline-flex items-center gap-1.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:text-amber-900"
+      >
+        <Coins className="h-4 w-4 text-amber-600" />
+        <span className="font-semibold">{coinBalance}</span>
+        <span className="hidden sm:inline">Coins</span>
+      </Button>
+    </Link>
+  );
+}
 
 export default function Header() {
   const { isLoading } = useStoreUser();
@@ -20,12 +39,15 @@ export default function Header() {
       <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <Image
-            src={"/logos/logo.png"}
-            alt="Vehiql Logo"
-            width={200}
-            height={60}
-            className="h-11 w-auto object-contain"
+            src={"/logos/logo-s.png"}
+            alt="SmartSplit Logo"
+            width={36}
+            height={36}
+            className="h-9 w-9 object-contain"
           />
+          <span className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-green-600 to-teal-500 bg-clip-text text-transparent">
+            SmartSplit
+          </span>
         </Link>
 
         {path === "/" && (
@@ -47,6 +69,8 @@ export default function Header() {
 
         <div className="flex items-center gap-4">
           <Authenticated>
+            <HeaderCoinBadge />
+
             <Link href="/dashboard">
               <Button
                 variant="outline"

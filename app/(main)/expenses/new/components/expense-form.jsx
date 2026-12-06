@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { api } from "@/convex/_generated/api";
+import { useQuery } from "convex/react";
 import { useConvexMutation, useConvexQuery } from "@/hooks/use-convex-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,15 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { CalendarIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarIcon,
+  Camera,
+  CheckCircle2,
+  Loader2,
+  Receipt,
+  Sparkles,
+} from "lucide-react";
 import { getAllCategories } from "@/lib/expense-categories";
 
 // Form schema validation
@@ -47,6 +56,10 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [splits, setSplits] = useState([]);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scannedReceipt, setScannedReceipt] = useState(null);
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   // Mutations and queries
   const { data: currentUser } = useConvexQuery(api.users.getCurrentUser);
@@ -78,6 +91,73 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
   // Watch for changes
   const amountValue = watch("amount");
   const paidByUserId = watch("paidByUserId");
+  const categoryValue = watch("category");
+
+  const duplicateCheck = useQuery(
+    api.expenses.checkDuplicateReceipt,
+    scannedReceipt
+      ? {
+          fingerprint: scannedReceipt.fingerprint,
+          imageHash: scannedReceipt.imageHash,
+        }
+      : "skip"
+  );
+
+  const handleReceiptScan = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsScanning(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/scan-receipt", {
+        method: "POST",
+        body: formData,
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to scan receipt");
+      }
+
+      setValue("description", result.description || result.merchant, {
+        shouldValidate: true,
+      });
+      setValue("amount", String(result.amount), { shouldValidate: true });
+      if (result.categoryId) {
+        setValue("category", result.categoryId, { shouldValidate: true });
+      }
+      if (result.date) {
+        const parsedDate = new Date(`${result.date}T00:00:00`);
+        if (!Number.isNaN(parsedDate.getTime())) {
+          setSelectedDate(parsedDate);
+          setValue("date", parsedDate, { shouldValidate: true });
+        }
+      }
+
+      setScannedReceipt({
+        fingerprint: result.fingerprint,
+        imageHash: result.imageHash,
+        merchant: result.merchant,
+        date: result.date,
+        fileName: file.name,
+      });
+
+      toast.success("Receipt scanned! Form auto-filled.");
+    } catch (error) {
+      toast.error(error.message || "Could not scan receipt");
+    } finally {
+      setIsScanning(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      if (cameraInputRef.current) {
+        cameraInputRef.current.value = "";
+      }
+    }
+  };
 
   // When a user is added or removed, update the participant list
   useEffect(() => {
@@ -124,7 +204,7 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
       const groupId = type === "individual" ? undefined : data.groupId;
 
       // Create the expense
-      await createExpense.mutate({
+      const result = await createExpense.mutate({
         description: data.description,
         amount: amount,
         category: data.category || "Other",
@@ -133,9 +213,29 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
         splitType: data.splitType,
         splits: formattedSplits,
         groupId,
+        ...(scannedReceipt
+          ? {
+              receiptFingerprint: scannedReceipt.fingerprint,
+              receiptImageHash: scannedReceipt.imageHash,
+              receiptMerchant: scannedReceipt.merchant,
+              receiptDate: scannedReceipt.date,
+            }
+          : {}),
       });
 
-      toast.success("Expense created successfully!");
+      if (result?.duplicateReceipt) {
+        toast.warning(
+          "Expense created! Duplicate receipt detected — 0 bonus coins awarded."
+        );
+      } else if (result?.coinsAwarded > 0) {
+        toast.success(
+          `Expense created! +${result.coinsAwarded} SmartCoins earned!`
+        );
+      } else {
+        toast.success("Expense created successfully!");
+      }
+
+      setScannedReceipt(null);
       reset(); // Reset form
 
       const otherParticipant = participants.find(
@@ -153,6 +253,107 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      {/* AI Receipt Scanner */}
+      <div className="rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
+              <Receipt className="h-5 w-5 text-emerald-700" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm text-emerald-950 flex items-center gap-1.5">
+                Scan Receipt with AI
+                <span className="inline-flex items-center gap-1 text-xs font-medium bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                  <Sparkles className="h-3 w-3" />
+                  +25 SmartCoins
+                </span>
+              </p>
+              <p className="text-xs text-emerald-800/80">
+                Upload a bill photo (JPG, PNG, WebP) to auto-fill merchant,
+                amount, date & category.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handleReceiptScan}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleReceiptScan}
+            />
+            <Button
+              type="button"
+              disabled={isScanning}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={() => cameraInputRef.current?.click()}
+            >
+              {isScanning ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Scanning...
+                </>
+              ) : (
+                <>
+                  <Camera className="mr-2 h-4 w-4" />
+                  Take Photo
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isScanning}
+              className="border-emerald-400 bg-white hover:bg-emerald-100 text-emerald-900"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Sparkles className="mr-2 h-4 w-4 text-emerald-600" />
+              Upload Receipt
+            </Button>
+          </div>
+        </div>
+
+        {scannedReceipt && (
+          <div
+            className={cn(
+              "rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-2",
+              duplicateCheck?.isDuplicate
+                ? "bg-amber-100 text-amber-900 border border-amber-300"
+                : "bg-white text-emerald-900 border border-emerald-200"
+            )}
+          >
+            <div className="flex items-center gap-2">
+              {duplicateCheck?.isDuplicate ? (
+                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              )}
+              <span>
+                {duplicateCheck?.isDuplicate
+                  ? `Duplicate receipt detected (${scannedReceipt.fileName}) — expense can be saved, but 0 bonus coins will be awarded.`
+                  : `Verified new receipt (${scannedReceipt.fileName}) — +25 SmartCoins on save (₹50+ bills)!`}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="underline shrink-0"
+              onClick={() => setScannedReceipt(null)}
+            >
+              Clear
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="space-y-4">
         {/* Description and amount */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -193,6 +394,7 @@ export function ExpenseForm({ type = "individual", onSuccess }) {
 
             <CategorySelector
               categories={categories || []}
+              value={categoryValue}
               onChange={(categoryId) => {
                 if (categoryId) {
                   setValue("category", categoryId);

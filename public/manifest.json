@@ -1,0 +1,21 @@
+{
+  "name": "SmartSplit",
+  "short_name": "SmartSplit",
+  "description": "AI-assisted expense splitting and receipt rewards app",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
+  "icons": [
+    {
+      "src": "/logos/logo-s.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logos/logo-s.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

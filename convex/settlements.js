@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import { awardSmartCoins } from "./rewards";
 
 /* ============================================================================
  *  MUTATION: createSettlement
@@ -43,7 +44,7 @@ export const createSettlement = mutation({
     }
 
     /* ── insert ──────────────────────────────────────────────────────────── */
-    return await ctx.db.insert("settlements", {
+    const settlementId = await ctx.db.insert("settlements", {
       amount: args.amount,
       note: args.note,
       date: Date.now(), // server‑side timestamp
@@ -53,6 +54,16 @@ export const createSettlement = mutation({
       relatedExpenseIds: args.relatedExpenseIds,
       createdBy: caller._id,
     });
+
+    // Award SmartCoins for settling a debt
+    await awardSmartCoins(ctx, {
+      userId: caller._id,
+      amount: 20,
+      reason: `Settled payment of ₹${args.amount}`,
+      referenceId: String(settlementId),
+    });
+
+    return settlementId;
   },
 });
 

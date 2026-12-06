@@ -7,6 +7,7 @@ export default defineSchema({
     email: v.string(),
     tokenIdentifier: v.string(),
     imageUrl: v.optional(v.string()),
+    coinBalance: v.optional(v.number()),
   })
     .index("by_token", ["tokenIdentifier"])
     .index("by_email", ["email"])
@@ -64,4 +65,52 @@ export default defineSchema({
       })
     ),
   }),
+
+  // SmartCoins transaction passbook
+  coinTransactions: defineTable({
+    userId: v.id("users"),
+    amount: v.number(), // positive for earned, negative for redeemed
+    type: v.string(), // "earn" or "redeem"
+    reason: v.string(),
+    referenceId: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_and_date", ["userId", "createdAt"]),
+
+  // Rewards Store voucher catalog
+  vouchers: defineTable({
+    title: v.string(),
+    brand: v.string(),
+    description: v.string(),
+    category: v.string(),
+    coinCost: v.number(),
+    isActive: v.boolean(),
+  }).index("by_active", ["isActive"]),
+
+  // User redeemed vouchers
+  redeemedVouchers: defineTable({
+    userId: v.id("users"),
+    voucherId: v.id("vouchers"),
+    voucherTitle: v.string(),
+    brand: v.string(),
+    couponCode: v.string(),
+    coinsSpent: v.number(),
+    redeemedAt: v.number(),
+    status: v.string(), // "active" or "used"
+  }).index("by_user", ["userId"]),
+
+  // Scanned receipts for duplicate detection
+  receiptScans: defineTable({
+    userId: v.id("users"),
+    fingerprint: v.string(),
+    imageHash: v.optional(v.string()),
+    merchant: v.optional(v.string()),
+    amount: v.number(),
+    receiptDate: v.optional(v.string()),
+    expenseId: v.id("expenses"),
+    createdAt: v.number(),
+  })
+    .index("by_fingerprint", ["fingerprint"])
+    .index("by_image_hash", ["imageHash"]),
 });

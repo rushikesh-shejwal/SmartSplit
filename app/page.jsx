@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Quote, Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,10 +51,10 @@ export default function LandingPage() {
         <div className="container mx-auto max-w-5xl overflow-hidden rounded-xl shadow-xl">
           <div className="gradient p-1 aspect-[16/9]">
             <Image
-              src="/hero.png"
+              src="/hero-smartsplit.jpg"
               width={1280}
               height={720}
-              alt="Banner"
+              alt="SmartSplit Banner"
               className="rounded-lg mx-auto"
               priority
             />
@@ -77,17 +77,30 @@ export default function LandingPage() {
           </p>
 
           <div className="mx-auto mt-12 grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ title, Icon, bg, color, description }) => (
+            {FEATURES.map(({ title, badge, Icon, bg, color, description }) => (
               <Card
                 key={title}
-                className="flex flex-col items-center space-y-4 p-6 text-center"
+                className={`relative flex flex-col items-center gap-3 p-6 text-center h-full ${
+                  badge ? "border-emerald-300 bg-emerald-50/30 shadow-sm" : ""
+                }`}
               >
-                <div className={`rounded-full p-3 ${bg}`}>
+                {badge && (
+                  <Badge
+                    variant="outline"
+                    className="absolute top-3 right-3 bg-amber-100 text-amber-800 border-amber-300 text-[10px]"
+                  >
+                    {badge}
+                  </Badge>
+                )}
+
+                <div className={`rounded-full p-3 mt-2 ${bg}`}>
                   <Icon className={`h-6 w-6 ${color}`} />
                 </div>
 
-                <h3 className="text-xl font-bold">{title}</h3>
-                <p className="text-gray-500">{description}</p>
+                <h3 className="text-lg font-bold leading-snug">{title}</h3>
+                <p className="text-gray-500 text-sm leading-relaxed">
+                  {description}
+                </p>
               </Card>
             ))}
           </div>
@@ -108,14 +121,16 @@ export default function LandingPage() {
             with friends.
           </p>
 
-          <div className="mx-auto mt-12 grid max-w-5xl gap-8 md:grid-cols-3">
+          <div className="mx-auto mt-12 grid max-w-6xl gap-8 md:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(({ label, title, description }) => (
-              <div key={label} className="flex flex-col items-center space-y-4">
+              <div key={label} className="flex flex-col items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-xl font-bold text-green-600">
                   {label}
                 </div>
-                <h3 className="text-xl font-bold">{title}</h3>
-                <p className="text-gray-500 text-center">{description}</p>
+                <h3 className="text-lg font-bold leading-snug">{title}</h3>
+                <p className="text-gray-500 text-sm text-center leading-relaxed">
+                  {description}
+                </p>
               </div>
             ))}
           </div>
@@ -132,22 +147,41 @@ export default function LandingPage() {
             What our users are saying
           </h2>
 
-          <div className="mx-auto mt-12 grid max-w-5xl gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto mt-12 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {TESTIMONIALS.map(({ quote, name, role, image }) => (
-              <Card key={name} className="flex flex-col justify-between">
-                <CardContent className="space-y-4 p-6">
-                  <p className="text-gray-500">{quote}</p>
-                  <div className="flex items-center space-x-3">
-                    <Avatar>
-                      {/* Placeholder avatar */}
-                      <AvatarImage src={image} alt={name} />
-                      <AvatarFallback className="uppercase">
+              <Card
+                key={name}
+                className="h-full bg-white py-5 text-left border-gray-200 hover:border-emerald-300 hover:shadow-md transition-all duration-200"
+              >
+                <CardContent className="flex h-full flex-col justify-between gap-4 px-5">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-0.5 text-amber-400">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                        ))}
+                      </div>
+                      <Quote className="h-4 w-4 text-emerald-200" />
+                    </div>
+                    <p className="text-gray-600 text-sm leading-relaxed">
+                      &ldquo;{quote}&rdquo;
+                    </p>
+                  </div>
+
+                  <div className="flex items-center space-x-3 border-t pt-3">
+                    <Avatar className="h-9 w-9 ring-2 ring-emerald-100">
+                      {image && <AvatarImage src={image} alt={name} />}
+                      <AvatarFallback className="uppercase bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xs font-bold">
                         {name.charAt(0)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="text-left">
-                      <p className="text-sm font-medium">{name}</p>
-                      <p className="text-sm text-muted-foreground">{role}</p>
+                      <p className="text-sm font-semibold leading-none">
+                        {name}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {role}
+                      </p>
                     </div>
                   </div>
                 </CardContent>
@@ -178,7 +212,7 @@ export default function LandingPage() {
 
       {/* ───── Footer ───── */}
       <footer className="border-t bg-gray-50 py-12 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} Splitr. All rights reserved.
+        © {new Date().getFullYear()} SmartSplit. All rights reserved.
       </footer>
     </div>
   );
