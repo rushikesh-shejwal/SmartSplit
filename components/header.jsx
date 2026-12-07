@@ -43,9 +43,9 @@ export default function Header() {
             alt="SmartSplit Logo"
             width={36}
             height={36}
-            className="h-9 w-9 object-contain"
+            className="h-8 w-8 sm:h-9 sm:w-9 object-contain"
           />
-          <span className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-green-600 to-teal-500 bg-clip-text text-transparent">
+          <span className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-green-600 to-teal-500 bg-clip-text text-transparent">
             SmartSplit
           </span>
         </Link>
@@ -67,7 +67,7 @@ export default function Header() {
           </div>
         )}
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <Authenticated>
             <HeaderCoinBadge />
 

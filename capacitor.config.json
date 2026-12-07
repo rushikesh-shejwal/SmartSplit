@@ -1,0 +1,15 @@
+{
+  "appId": "com.smartsplit.app",
+  "appName": "SmartSplit",
+  "webDir": "capacitor-www",
+  "server": {
+    "url": "https://smartsplit-iota-ruddy.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "*.vercel.app",
+      "*.clerk.accounts.dev",
+      "*.clerk.com",
+      "*.convex.cloud"
+    ]
+  }
+}
